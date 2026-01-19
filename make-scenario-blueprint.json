@@ -1,0 +1,80 @@
+{
+  "name": "UI 자동 생성 워크플로우",
+  "description": "Webhook으로 요청 받아 v0.dev로 UI 생성 후 GitHub에 저장",
+  "modules": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "name": "UI 요청 받기",
+      "description": "Slack, Notion, 또는 직접 요청을 받는 트리거",
+      "parameters": {
+        "name": "UI Generation Request",
+        "dataStructure": {
+          "prompt": "string - 만들고 싶은 UI 설명",
+          "page_name": "string - 파일 이름 (예: login-page)",
+          "priority": "string - 우선순위 (optional)"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "name": "v0.dev API 호출",
+      "description": "커스텀 Registry와 함께 v0.dev에 UI 생성 요청",
+      "parameters": {
+        "url": "https://v0.dev/chat/api/open",
+        "method": "POST",
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "prompt": "{{1.body.prompt}}",
+          "context": {
+            "registry_url": "https://YOUR_GITHUB_USERNAME.github.io/my-brand-design-system/registry.json",
+            "instructions": "이 Registry의 디자인 토큰과 컴포넌트를 사용해서 UI를 만들어줘. 브랜드 색상과 스타일을 따라야 해."
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "github:createOrUpdateFile",
+      "name": "GitHub에 코드 저장",
+      "description": "생성된 코드를 GitHub Repository에 저장",
+      "parameters": {
+        "repository": "YOUR_OUTPUT_REPO",
+        "path": "src/pages/generated/{{1.body.page_name}}.tsx",
+        "content": "{{2.data.code}}",
+        "message": "✨ Auto-generated: {{1.body.page_name}}"
+      }
+    },
+    {
+      "id": 4,
+      "module": "slack:createMessage",
+      "name": "완료 알림 (선택)",
+      "description": "생성 완료 후 Slack으로 알림",
+      "parameters": {
+        "channel": "#design-automation",
+        "text": "✅ UI 생성 완료!\n\n📄 페이지: {{1.body.page_name}}\n🔗 미리보기: https://your-app.vercel.app/generated/{{1.body.page_name}}\n\n요청: {{1.body.prompt}}"
+      }
+    }
+  ],
+  "connections": [
+    { "from": 1, "to": 2 },
+    { "from": 2, "to": 3 },
+    { "from": 3, "to": 4 }
+  ],
+  "settings": {
+    "scheduling": "instant",
+    "maxErrors": 3,
+    "timeout": 120
+  },
+  "notes": [
+    "⚠️ YOUR_GITHUB_USERNAME을 실제 GitHub 사용자명으로 변경하세요",
+    "⚠️ YOUR_OUTPUT_REPO를 실제 출력 Repository 이름으로 변경하세요",
+    "⚠️ Slack 모듈은 선택사항입니다. 필요없으면 삭제하세요"
+  ]
+}
